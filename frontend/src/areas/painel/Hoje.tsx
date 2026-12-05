@@ -6,6 +6,7 @@ import { api } from "../../lib/api";
 import { rotuloMedida } from "../../lib/medida";
 import { formatarHora } from "../comum";
 import { useAoAtualizar } from "./contexto";
+import { ErroPainel } from "./ErroPainel";
 import MapaEvento from "./MapaEvento";
 
 type PorGuarnicao = { id: number; nome: string; feitas: number; total: number; extras_pendentes: number; atrasadas: number; maior_atraso: number };
@@ -68,11 +69,16 @@ function StatLink({ to, rotulo, valor, nota, Icon, hero = false, children }: {
 
 export default function Hoje() {
   const [d, setD] = useState<Hoje | null>(null);
-  const carregar = useCallback((acao = false) => api<Hoje>("/api/painel/hoje", { acao }).then(setD).catch(() => {}), []);
+  const [erro, setErro] = useState(false);
+  const carregar = useCallback(
+    (acao = false) => api<Hoje>("/api/painel/hoje", { acao }).then((r) => { setD(r); setErro(false); }).catch(() => setErro(true)),
+    [],
+  );
   useEffect(() => {
     carregar(true);
   }, [carregar]);
   useAoAtualizar(() => carregar());
+  if (erro && !d) return <ErroPainel aoTentar={() => carregar(true)} />;
   if (!d) return <p className="carregando">Carregando…</p>;
   const preparar = d.comunicacoes_a_preparar ?? [];
   const guarnicoes = d.por_guarnicao ?? [];
