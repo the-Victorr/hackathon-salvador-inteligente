@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "test": "vitest run",
+    "test": "TZ=America/Bahia vitest run",
     "lint": "tsc -b --noEmit && tsc -p tsconfig.e2e.json --noEmit",
     "mapa": "node scripts/extrair-mapa.mjs && sh scripts/verificar-mapa.sh",
     "e2e": "playwright test"
