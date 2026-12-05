@@ -39,7 +39,7 @@ it("login leva à área do papel, com o código no painel", async () => {
   await userEvent.type(await screen.findByLabelText("Usuário"), "agente");
   await userEvent.type(screen.getByLabelText("Senha"), "x");
   await userEvent.click(screen.getByRole("button", { name: "Entrar" }));
-  await userEvent.type(await screen.findByLabelText("Código do autenticador"), "123456");
+  await userEvent.type(await screen.findByLabelText("Código de 6 dígitos"), "123456");
   await userEvent.click(screen.getByRole("button", { name: "Confirmar código" }));
   await waitFor(() => expect(chamadas.some((c) => c.url === "/api/entrar/otp" && c.metodo === "POST")).toBe(true));
 });
