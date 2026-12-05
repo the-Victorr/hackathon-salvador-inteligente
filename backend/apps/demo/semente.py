@@ -161,6 +161,7 @@ TEMAS_REEDUCACAO = [
     "Encerramento e plano pessoal",
 ]
 LOCAL_REEDUCACAO = "Grupo reflexivo · Centro de referência (fictício)"
+PONTO_REEDUCACAO = (-12.9850, -38.4800)  # centro de referência fictício (Salvador); usado no mapa e no check-in
 PRESENCAS_PASSADAS = ["presente", "presente", "ausente", "presente"]
 
 
@@ -168,8 +169,11 @@ def _reeducacao(medida: Medida, agora) -> None:
     """8 encontros semanais: 4 já feitos (3 presenças, 1 falta) e 4 pela frente, sempre às 18h."""
     primeiro = timezone.localtime(agora).replace(hour=18, minute=0, second=0, microsecond=0) - timedelta(weeks=4)
     for k, tema in enumerate(TEMAS_REEDUCACAO):
+        # O primeiro encontro futuro acontece "agora", para a demo mostrar o check-in de presença aberto.
+        inicio = agora if k == len(PRESENCAS_PASSADAS) else primeiro + timedelta(weeks=k)
         EncontroReeducacao.objects.create(
-            medida=medida, inicio=primeiro + timedelta(weeks=k), tema=tema, local=LOCAL_REEDUCACAO,
+            medida=medida, inicio=inicio, tema=tema, local=LOCAL_REEDUCACAO,
+            ponto_lat=PONTO_REEDUCACAO[0], ponto_lon=PONTO_REEDUCACAO[1],
             presenca=PRESENCAS_PASSADAS[k] if k < len(PRESENCAS_PASSADAS) else "pendente",
         )
 

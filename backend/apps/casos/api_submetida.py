@@ -1,6 +1,7 @@
 """Porta da pessoa submetida à medida. Nada da protegida passa por aqui: nem nome, nem lugar, nem hora exata."""
 from datetime import datetime
 
+from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from ninja import Router, Schema
 from ninja.responses import Status
@@ -9,8 +10,8 @@ from pydantic import field_validator
 from apps.contas.auth import AuthSubmetida
 
 from . import servicos
-from .models import Evento
-from .reeducacao import resumo_reeducacao
+from .models import EncontroReeducacao, Evento
+from .reeducacao import registrar_checkin, resumo_reeducacao
 
 router = Router(auth=AuthSubmetida(), tags=["submetida"])
 
@@ -84,6 +85,39 @@ class ProximoEncontroOut(Schema):
 class EncontroOut(ProximoEncontroOut):
     id: int
     presenca: str
+    ponto_lat: float | None
+    ponto_lon: float | None
+    checkin_aberto: bool
+
+
+class CheckinIn(Schema):
+    lat: float
+    lon: float
+    selfie: str = ""  # data URL base64 da selfie (anunciada e consentida)
+
+    @field_validator("lat")
+    @classmethod
+    def _lat(cls, v: float) -> float:
+        if not -90 <= v <= 90:
+            raise ValueError("latitude inválida")
+        return v
+
+    @field_validator("lon")
+    @classmethod
+    def _lon(cls, v: float) -> float:
+        if not -180 <= v <= 180:
+            raise ValueError("longitude inválida")
+        return v
+
+    @field_validator("selfie")
+    @classmethod
+    def _selfie(cls, v: str) -> str:
+        v = v.strip()
+        if v and not v.startswith("data:image/"):
+            raise ValueError("selfie deve ser uma imagem")
+        if len(v) > 4_000_000:  # ~3 MB em base64
+            raise ValueError("selfie grande demais")
+        return v
 
 
 class ReeducacaoOut(Schema):
@@ -98,6 +132,17 @@ class ReeducacaoOut(Schema):
 @router.get("/reeducacao", response=ReeducacaoOut)
 def reeducacao(request):
     return resumo_reeducacao(servicos.medida_de(request.user), timezone.now())
+
+
+@router.post("/reeducacao/{encontro_id}/checkin", response={200: ReeducacaoOut, 409: dict})
+def checkin_reeducacao(request, encontro_id: int, dados: CheckinIn):
+    """A própria pessoa submetida bate o ponto no encontro. Presença vira 'presente' só se bater local e horário."""
+    medida = servicos.medida_de(request.user)
+    encontro = get_object_or_404(EncontroReeducacao, id=encontro_id, medida=medida)
+    if encontro.ponto_lat is None or encontro.ponto_lon is None:
+        return Status(409, {"detail": "Esse encontro não tem local para registrar presença."})
+    registrar_checkin(encontro, dados.lat, dados.lon, dados.selfie, timezone.now())
+    return resumo_reeducacao(medida, timezone.now())
 
 
 @router.get("/estado")

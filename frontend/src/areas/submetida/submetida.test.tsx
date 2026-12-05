@@ -3,6 +3,8 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { fetchFalso, WSFalso } from "../../testes/fetchFalso";
 import RotasArea from "./rotas";
 
+vi.mock("maplibre-gl", async () => (await import("../../testes/mapaFalso")).moduloMapaFalso());
+
 const TEXTO = "Você pode estar perto de uma área restrita pela medida. Afaste-se.";
 const eu = { nome: "Carlos", papel: "submetida", apresentador: false, rotulo_identidade: "Você é: Carlos, pessoa submetida à medida (fictício)", precisa_otp: false };
 let chamadas: ReturnType<typeof fetchFalso>;
@@ -115,4 +117,36 @@ it("aba Reeducação mostra o progresso e o próximo encontro, sem dado de lugar
   expect(screen.getByText("faltou")).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Reeducação" })).toBeInTheDocument();
   expect(document.body.textContent).not.toMatch(SEM_DISTANCIA);
+});
+
+it("sem janela aberta, reeducação não mostra botão de registrar presença", async () => {
+  montar("/submetida/reeducacao", { "/api/submetida/reeducacao": reeducacao });
+  await screen.findByText("3 de 4 encontros");
+  expect(screen.queryByRole("button", { name: /registrar presença/i })).not.toBeInTheDocument();
+});
+
+const reeducacaoAberto = {
+  realizados: 3, previstos_ate_hoje: 4, total: 8, adesao_pct: 75, proximo: null,
+  encontros: [{ id: 7, inicio: "2026-11-18T18:00:00-03:00", tema: "Encontro de hoje", local: "Centro (fictício)", presenca: "pendente", ponto_lat: -12.985, ponto_lon: -38.48, checkin_aberto: true }],
+};
+const reeducacaoConfirmado = { ...reeducacaoAberto, encontros: [{ ...reeducacaoAberto.encontros[0], presenca: "presente", checkin_aberto: false }] };
+
+it("check-in bate o ponto com selfie e localização e confirma a presença", async () => {
+  const track = { stop: vi.fn() };
+  const getUserMedia = vi.fn().mockResolvedValue({ getTracks: () => [track] });
+  Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia } });
+  Object.defineProperty(navigator, "geolocation", {
+    configurable: true,
+    value: { getCurrentPosition: (ok: (p: { coords: { latitude: number; longitude: number } }) => void) => ok({ coords: { latitude: -12.985, longitude: -38.48 } }) },
+  });
+  montar("/submetida/reeducacao", {
+    "/api/submetida/reeducacao": reeducacaoAberto,
+    "POST /api/submetida/reeducacao/7/checkin": reeducacaoConfirmado,
+  });
+  fireEvent.click(await screen.findByRole("button", { name: "Registrar presença" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Bater ponto agora" }));
+  expect(await screen.findByText(/Presença confirmada/)).toBeInTheDocument();
+  const chamada = chamadas.find((c) => c.url.endsWith("/reeducacao/7/checkin"));
+  expect(chamada?.corpo).toMatchObject({ lat: -12.985, lon: -38.48 });
+  expect(getUserMedia).toHaveBeenCalled();
 });

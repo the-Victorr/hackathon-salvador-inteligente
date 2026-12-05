@@ -3,7 +3,7 @@ from django.db import models
 from django.utils import timezone
 
 from apps.contas.models import Pessoa
-from apps.seguranca.campos import TextoCifrado
+from apps.seguranca.campos import FloatCifrado, TextoCifrado
 
 
 class Guarnicao(models.Model):
@@ -133,10 +133,28 @@ class EncontroReeducacao(models.Model):
     inicio = models.DateTimeField()
     tema = models.CharField(max_length=120)
     local = models.CharField(max_length=120)
+    ponto_lat = models.FloatField(null=True, blank=True)  # local do centro de reabilitação (não é dado pessoal)
+    ponto_lon = models.FloatField(null=True, blank=True)
     presenca = models.CharField(max_length=10, choices=Presenca.choices, default=Presenca.PENDENTE)
 
     class Meta:
         ordering = ["inicio", "id"]
+
+
+class CheckinReeducacao(models.Model):
+    """Registro de presença anunciado e consentido: a própria pessoa submetida bate o ponto com selfie e
+    localização ao chegar no encontro. Serve como evidência de comparecimento, não como prova. Fictício."""
+
+    encontro = models.ForeignKey(EncontroReeducacao, on_delete=models.CASCADE, related_name="checkins")
+    criado_em = models.DateTimeField(default=timezone.now)
+    lat = FloatCifrado()  # localização capturada no momento (dado pessoal: cifrado)
+    lon = FloatCifrado()
+    distancia_m = models.PositiveIntegerField()  # distância ao ponto do encontro
+    dentro = models.BooleanField()  # dentro do raio E da janela do encontro
+    selfie = TextoCifrado(blank=True, default="")  # imagem base64 (data URL), cifrada
+
+    class Meta:
+        ordering = ["-criado_em", "-id"]
 
 
 class RotaGuarnicao(models.Model):
