@@ -7,14 +7,16 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "test": "vitest run",
+    "test": "TZ=America/Bahia vitest run",
     "lint": "tsc -b --noEmit && tsc -p tsconfig.e2e.json --noEmit",
     "mapa": "node scripts/extrair-mapa.mjs && sh scripts/verificar-mapa.sh",
     "e2e": "playwright test"
   },
   "dependencies": {
     "@protomaps/basemaps": "^5.7.2",
+    "lucide-react": "^1.88.0",
     "maplibre-gl": "^6.19.0",
+    "motion": "^15.0.1",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "react-router-dom": "^7.18.2"
@@ -22,6 +24,7 @@
   "devDependencies": {
     "@axe-core/playwright": "^4.14.0",
     "@playwright/test": "^1.65.1",
+    "@tailwindcss/vite": "^4.3.5",
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^16.3.2",
     "@testing-library/user-event": "^14.6.6",
@@ -31,6 +34,7 @@
     "@vitejs/plugin-react": "^6.0.4",
     "jsdom": "^30.0.1",
     "pmtiles": "^4.5.0",
+    "tailwindcss": "^4.3.5",
     "typescript": "~6.0.2",
     "vite": "^8.2.0",
     "vite-plugin-pwa": "^1.3.0",

@@ -1,0 +1,28 @@
+/* Tailwind adotado de forma aditiva. Duas decisões garantem que ele não
+   atropela o CSS existente (estilos.css):
+
+   1. As camadas são declaradas com `projeto` ABAIXO de `utilities`. Assim as
+      utilidades do Tailwind (ex.: text-[32px]) vencem as regras globais do
+      projeto (ex.: `h1`), mas o projeto ainda vence o resto.
+   2. O Preflight (reset global do Tailwind) NÃO é importado. O projeto já tem
+      o próprio reset (`* { box-sizing: border-box }`, `button`), então telas
+      não migradas ficam intactas (sem perder marcadores de lista, etc.). */
+@layer theme, base, projeto, components, utilities;
+
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+@import "./estilos.css" layer(projeto);
+
+/* As cores do Tailwind apontam para os tokens que o projeto já define,
+   então o visual novo usa a mesma identidade (teal #1f4e5f, fundo, bordas). */
+@theme inline {
+  --color-fundo: var(--cor-fundo);
+  --color-superficie: var(--cor-superficie);
+  --color-texto: var(--cor-texto);
+  --color-suave: var(--cor-texto-suave);
+  --color-borda: var(--cor-borda);
+  --color-primaria: var(--cor-primaria);
+  --color-ok: var(--cor-ok);
+  --color-alerta: var(--cor-alerta);
+  --color-perigo: var(--cor-perigo);
+}
