@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { motion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import { AlertTriangle, ArrowUpRight, FileText, Inbox, MapPin, Radio, ShieldAlert, Users } from "lucide-react";
 import { api } from "../../lib/api";
 import { rotuloMedida } from "../../lib/medida";
@@ -40,8 +40,9 @@ const NUMERO = "mt-2 text-[40px] font-semibold leading-none tracking-[-0.04em] t
 function StatLink({ to, rotulo, valor, nota, Icon, hero = false, children }: {
   to: string; rotulo: string; valor: React.ReactNode; nota?: React.ReactNode; Icon: typeof Inbox; hero?: boolean; children?: React.ReactNode;
 }) {
+  const reduzir = useReducedMotion();
   return (
-    <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}>
+    <motion.div initial={reduzir ? false : { opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}>
       <Link
         to={to}
         className={`${CARD} flex min-h-[150px] flex-col transition-transform hover:-translate-y-0.5 ${
@@ -68,6 +69,7 @@ function StatLink({ to, rotulo, valor, nota, Icon, hero = false, children }: {
 }
 
 export default function Hoje() {
+  const reduzir = useReducedMotion();
   const [d, setD] = useState<Hoje | null>(null);
   const [erro, setErro] = useState(false);
   const carregar = useCallback(
@@ -141,7 +143,7 @@ export default function Hoje() {
                     </span>
                   </div>
                   <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-borda/60" aria-hidden="true">
-                    <motion.span className="block h-full rounded-full bg-primaria" initial={{ width: 0 }} animate={{ width: `${pct}%` }}
+                    <motion.span className="block h-full rounded-full bg-primaria" initial={reduzir ? false : { width: 0 }} animate={{ width: `${pct}%` }}
                       transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }} />
                   </div>
                   {notaGuarnicao(g) && <p className="mt-2 text-[13px] text-suave">{notaGuarnicao(g)}</p>}
