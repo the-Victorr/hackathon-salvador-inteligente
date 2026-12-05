@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { motion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import { Activity, Clock, ShieldAlert, Users } from "lucide-react";
 import { api } from "../../lib/api";
 import { ErroPainel } from "./ErroPainel";
@@ -23,6 +23,7 @@ const NUMERO = "mt-2 text-[40px] font-semibold leading-none tracking-[-0.04em] t
 type PorRisco = { chave: string; rotulo: string; cor: string; n: number };
 
 function Medidor({ dist, total }: { dist: PorRisco[]; total: number }) {
+  const reduzir = useReducedMotion();
   const base = total || 1;
   let at = 0;
   const segs = dist.map((r) => {
@@ -39,7 +40,7 @@ function Medidor({ dist, total }: { dist: PorRisco[]; total: number }) {
         <path d={D} pathLength={100} fill="none" strokeWidth={40} strokeLinecap="round" style={{ stroke: "var(--cor-borda)" }} />
         {[...segs].reverse().map((s) => (
           <motion.path key={s.chave} d={D} pathLength={100} fill="none" strokeWidth={40} strokeLinecap="round" style={{ stroke: s.cor }}
-            initial={{ strokeDasharray: "0 100" }} animate={{ strokeDasharray: `${s.len} 100`, strokeDashoffset: s.off, opacity: s.len < 0.5 ? 0 : 1 }}
+            initial={reduzir ? false : { strokeDasharray: "0 100" }} animate={{ strokeDasharray: `${s.len} 100`, strokeDashoffset: s.off, opacity: s.len < 0.5 ? 0 : 1 }}
             transition={{ duration: 1.1, ease: E_OUT }} />
         ))}
       </svg>
@@ -52,8 +53,9 @@ function Medidor({ dist, total }: { dist: PorRisco[]; total: number }) {
 }
 
 function CartaoNumero({ rotulo, valor, Icon }: { rotulo: string; valor: React.ReactNode; Icon: typeof Users }) {
+  const reduzir = useReducedMotion();
   return (
-    <motion.div className={`${CARD} flex min-h-[140px] flex-col`} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, ease: E_OUT }}>
+    <motion.div className={`${CARD} flex min-h-[140px] flex-col`} initial={reduzir ? false : { opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, ease: E_OUT }}>
       <div className="flex items-start justify-between gap-2.5">
         <span className={ROTULO}>{rotulo}</span>
         <span className="grid h-9 w-9 flex-none place-items-center rounded-full bg-fundo text-primaria"><Icon className="h-[18px] w-[18px]" strokeWidth={1.9} /></span>
@@ -64,6 +66,7 @@ function CartaoNumero({ rotulo, valor, Icon }: { rotulo: string; valor: React.Re
 }
 
 export default function Indicadores() {
+  const reduzir = useReducedMotion();
   const [d, setD] = useState<Ind | null>(null);
   const [casos, setCasos] = useState<CasoItem[]>([]);
   const [erro, setErro] = useState(false);
@@ -123,7 +126,7 @@ export default function Indicadores() {
                 <li key={tipo} className="grid gap-1">
                   <span className="text-[14px] text-texto">{ROTULOS[tipo] ?? tipo}: {n}</span>
                   <span className="h-1.5 overflow-hidden rounded-full bg-borda/60" aria-hidden="true">
-                    <motion.span className="block h-full rounded-full bg-primaria" initial={{ width: 0 }} animate={{ width: `${Math.round((100 * n) / max)}%` }}
+                    <motion.span className="block h-full rounded-full bg-primaria" initial={reduzir ? false : { width: 0 }} animate={{ width: `${Math.round((100 * n) / max)}%` }}
                       transition={{ duration: 0.7, ease: E_OUT }} />
                   </span>
                 </li>
