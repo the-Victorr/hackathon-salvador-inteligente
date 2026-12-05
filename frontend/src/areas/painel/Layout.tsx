@@ -2,7 +2,7 @@ import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { EstadoRede } from "../../componentes/EstadoRede";
 import { FaixaDemo } from "../../componentes/FaixaDemo";
 import { Protegido } from "../../componentes/Protegido";
-import type { Eu } from "../../lib/api";
+import { api, type Eu } from "../../lib/api";
 import { type Mensagem, useTempoReal } from "../../lib/tempoReal";
 import { AvisoSessao } from "./AvisoSessao";
 import { emitirAtualizacao, PainelContexto } from "./contexto";
@@ -10,6 +10,10 @@ import { GavetaRoteiro } from "./GavetaRoteiro";
 
 function Conteudo({ eu }: { eu: Eu }) {
   const navegar = useNavigate();
+  const sair = async () => {
+    await api("/api/sair", { method: "POST" }).catch(() => {});
+    navegar("/entrar", { replace: true });
+  };
   const { conectado } = useTempoReal(
     (m: Mensagem) => {
       if (m.tipo === "reiniciar") navegar("/painel");
@@ -35,7 +39,13 @@ function Conteudo({ eu }: { eu: Eu }) {
             <NavLink to="/painel/comunicacoes">Comunicações</NavLink>
             <NavLink to="/painel/indicadores">Indicadores</NavLink>
           </nav>
-          <span className="suave">{eu.rotulo_identidade}</span>
+          <span className="suave">
+            {eu.rotulo_identidade}
+            {" · "}
+            <button type="button" className="link-nav" onClick={sair}>
+              Sair
+            </button>
+          </span>
         </header>
         <EstadoRede conectado={conectado} />
         <main className="conteudo-painel">
