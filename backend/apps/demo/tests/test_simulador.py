@@ -222,3 +222,10 @@ def test_carregar_estado_resiste_a_corrida_com_o_simulador(db, monkeypatch):
     monkeypatch.setattr(DemoEstado.objects, "filter", lambda *a, **k: DemoEstado.objects.none())
     assert DemoEstado.carregar().pk == 1
     assert DemoEstado.carregar(travar=True).pk == 1
+
+
+def test_cenario_B_registro_imparcial_aponta_ele(rodar_cenario):
+    rodar_cenario("B")
+    ev = Evento.objects.filter(tipo="evento_tecnico", medida__numero="0012").latest("ocorrido_em")
+    assert ev.quem_aproximou == "submetida"
+    assert ev.encerrado_em is not None and ev.quem_afastou == "submetida"

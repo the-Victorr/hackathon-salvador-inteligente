@@ -36,6 +36,7 @@ function Conteudo() {
           <NavLink to="/submetida" end>
             Obrigações
           </NavLink>
+          <NavLink to="/submetida/reeducacao">Reeducação</NavLink>
           <NavLink to="/submetida/historico">Histórico</NavLink>
           <NavLink to="/submetida/relato">Relato</NavLink>
         </nav>

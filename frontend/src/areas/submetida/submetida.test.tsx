@@ -98,3 +98,21 @@ it("mensagem reiniciar volta às obrigações", async () => {
   act(() => WSFalso.ultimo().mensagem({ tipo: "reiniciar" }));
   expect(await screen.findByText(/Não fazer contato/)).toBeInTheDocument();
 });
+
+const reeducacao = {
+  realizados: 3, previstos_ate_hoje: 4, total: 8, adesao_pct: 75,
+  proximo: { inicio: "2099-12-09T18:00:00-03:00", tema: "Paternidade e cuidado", local: "Grupo reflexivo · Centro de referência (fictício)" },
+  encontros: [
+    { id: 1, inicio: "2026-11-11T18:00:00-03:00", tema: "Acolhida e combinados do grupo", local: "x", presenca: "presente" },
+    { id: 2, inicio: "2026-11-18T18:00:00-03:00", tema: "Ciúme, controle e liberdade", local: "x", presenca: "ausente" },
+  ],
+};
+
+it("aba Reeducação mostra o progresso e o próximo encontro, sem dado de lugar dela", async () => {
+  montar("/submetida/reeducacao", { "/api/submetida/reeducacao": reeducacao });
+  expect(await screen.findByText("3 de 4 encontros")).toBeInTheDocument();
+  expect(screen.getAllByText("Paternidade e cuidado").length).toBeGreaterThan(0);
+  expect(screen.getByText("faltou")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Reeducação" })).toBeInTheDocument();
+  expect(document.body.textContent).not.toMatch(SEM_DISTANCIA);
+});

@@ -50,3 +50,39 @@ def test_gps_impreciso_baixa_confianca(estado):
 def test_gps_bom_confianca_normal(estado):
     avaliar(estado, P(t=0), S(dist=100, t=0), 300)
     assert avaliar(estado, P(t=20), S(dist=100, t=20), 300).confianca == "normal"
+
+
+# --- registro imparcial: quem se moveu ---
+from apps.proximidade.motor import quem_se_moveu  # noqa: E402
+
+
+def test_quem_aproximou_so_ele_andou():
+    assert quem_se_moveu(P(t=0), S(dist=800, t=0), P(t=90), S(dist=200, t=90), "aproximou") == "submetida"
+
+
+def test_quem_aproximou_so_ela_andou():
+    from .conftest import BASE_LAT, BASE_LON, T0
+    from apps.proximidade.motor import Ponto
+    from datetime import timedelta
+
+    s = Ponto(BASE_LAT + 800 / 111320, BASE_LON, T0, 10.0)
+    p0 = Ponto(BASE_LAT, BASE_LON, T0, 10.0)
+    p1 = Ponto(BASE_LAT + 600 / 111320, BASE_LON, T0 + timedelta(seconds=90), 10.0)
+    assert quem_se_moveu(p0, s, p1, s, "aproximou") == "protegida"
+
+
+def test_quem_aproximou_os_dois():
+    from .conftest import BASE_LAT, BASE_LON, T0
+    from apps.proximidade.motor import Ponto
+
+    p0, s0 = Ponto(BASE_LAT, BASE_LON, T0, 10.0), Ponto(BASE_LAT + 1000 / 111320, BASE_LON, T0, 10.0)
+    p1, s1 = Ponto(BASE_LAT + 400 / 111320, BASE_LON, T0, 10.0), Ponto(BASE_LAT + 600 / 111320, BASE_LON, T0, 10.0)
+    assert quem_se_moveu(p0, s0, p1, s1, "aproximou") == "ambos"
+
+
+def test_quem_se_moveu_parados_indeterminado():
+    assert quem_se_moveu(P(t=0), S(dist=200, t=0), P(t=90), S(dist=210, t=90), "aproximou") == "indeterminado"
+
+
+def test_quem_afastou_ele():
+    assert quem_se_moveu(P(t=0), S(dist=200, t=0), P(t=90), S(dist=700, t=90), "afastou") == "submetida"

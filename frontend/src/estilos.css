@@ -204,3 +204,17 @@ h2 { font-size: 1.1rem; margin: 0; }
 @media (max-width: 900px) { .grade-2 { grid-template-columns: 1fr; } }
 .entre > .rotulo-pequeno { margin: 0 !important; }
 .cartao > .entre + .grade-3 { margin-top: 10px; }
+
+/* sinais de perseguição, registro imparcial e reeducação */
+.cartao-sinais.nivel-atencao { border-left: 4px solid var(--cor-alerta); }
+.lista-sinais { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.resumo-ia { background: #f2eefa; border-radius: 10px; padding: 10px 12px; }
+.resumo-ia .selo { background: #fff; color: var(--cor-tipo-tecnico); margin-top: 0; }
+.quadro-imparcial, .registro-imparcial { border: 1px dashed var(--cor-borda); border-radius: 10px; padding: 8px 12px; margin: 6px 0; }
+.registro-imparcial p { margin: 2px 0; }
+.barra-progresso { height: 10px; border-radius: 999px; background: #eceae4; overflow: hidden; }
+.barra-progresso span { display: block; height: 100%; background: var(--cor-ok); }
+.cartao-proximo { border-left: 4px solid var(--cor-primaria); }
+.linha-encontro { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.linha-encontro > span:first-child { display: flex; flex-direction: column; }
+.botao-pequeno { padding: 4px 10px; font-size: 0.85em; border-radius: 8px; }

@@ -30,7 +30,9 @@ export type ItemLinha = {
   origem_relato: string | null; confianca: string; retroativo: boolean; relogio_suspeito: boolean;
   area: { lat: number; lon: number; raio_m: number } | null; avaliacao: string; resposta_protegida: string | null; autor: string | null;
   visita?: VisitaDetalhe | null;
+  quem_aproximou?: Quem | null; quem_afastou?: Quem | null; encerrado_em?: string | null;
 };
+export type Quem = "protegida" | "submetida" | "ambos" | "indeterminado";
 export type VisitaDetalhe = {
   encontrada: boolean; procurou: boolean | null; relato_procura: string; descumprimento: boolean | null; encaminhamentos: string[]; guarnicao: string | null;
 };

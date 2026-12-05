@@ -1,5 +1,5 @@
 # Produção. Segredos nas variáveis de ambiente da plataforma de deploy, nunca aqui. TLS e domínio ficam no proxy da plataforma.
-# Limites de memória/CPU obrigatórios: a VPS é compartilhada e Delta Vita e Mentors não podem cair.
+# Limites de memória/CPU obrigatórios: a VPS é compartilhada com outros serviços que não podem cair.
 x-app: &app
   build: ./backend
   environment:
@@ -12,6 +12,7 @@ x-app: &app
     GUARDA_TOTP_AGENTE: ${GUARDA_TOTP_AGENTE:?defina no ambiente}
     ALLOWED_HOSTS: ${ALLOWED_HOSTS:?domínio da demo}
     CSRF_TRUSTED_ORIGINS: ${CSRF_TRUSTED_ORIGINS:?https://domínio da demo}
+    ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     DATABASE_URL: postgresql://guarda:${POSTGRES_PASSWORD:?defina no ambiente}@db:5432/guarda
     REDIS_URL: redis://redis:6379/0
   restart: unless-stopped

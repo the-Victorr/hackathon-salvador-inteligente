@@ -16,9 +16,20 @@ from apps.seguranca.auditoria import registrar_acesso
 from apps.seguranca.models import RegistroAcesso
 
 from .agenda import agenda_do_dia, concluir_pelo_painel, dias_atraso
+from .api_submetida import ReeducacaoOut
 from .comunicacoes import a_preparar
 from .indicadores import recorrencia, tempo_ate_providencia_min
-from .models import Evento, Guarnicao, Medida, RotaGuarnicao, VisitaPlanejada
+from .models import (
+    EncontroReeducacao,
+    Evento,
+    Guarnicao,
+    Medida,
+    RotaGuarnicao,
+    VisitaPlanejada,
+)
+from .reeducacao import resumo_reeducacao
+from .resumo_ia import resumir
+from .sinais import calcular_sinais
 
 router = Router(auth=AuthPainel(), tags=["painel"])
 
@@ -88,6 +99,40 @@ class ItemLinhaOut(Schema):
     resposta_protegida: str | None
     autor: str | None
     visita: VisitaDetalheOut | None = None
+    quem_aproximou: str | None = None
+    quem_afastou: str | None = None
+    encerrado_em: datetime | None = None
+
+
+class SinalOut(Schema):
+    chave: str
+    titulo: str
+    detalhe: str
+    datas: list[datetime]
+
+
+class ImparcialOut(Schema):
+    submetida_entrou: int
+    protegida_entrou: int
+    afastou_apos_aviso: int
+
+
+class ResumoOut(Schema):
+    texto: str
+    origem: Literal["ia", "automatico"]
+
+
+class SinaisOut(Schema):
+    nivel: Literal["atencao", "observar", "sem_sinais"]
+    sinais: list[SinalOut]
+    contagem_30d: int
+    imparcial: ImparcialOut
+    aviso: str
+    resumo: ResumoOut
+
+
+class PresencaIn(Schema):
+    presenca: Literal["presente", "ausente"]
 
 
 class TextoIn(Schema):
@@ -152,12 +197,15 @@ def _item_linha(e: Evento) -> dict:
         "recebido_em": e.recebido_em, "texto": e.texto, "origem_relato": e.origem_relato, "confianca": e.confianca,
         "retroativo": e.retroativo, "relogio_suspeito": e.relogio_suspeito, "area": area, "avaliacao": e.avaliacao,
         "resposta_protegida": e.resposta_protegida, "autor": e.autor.username if e.autor else None,
+        "quem_aproximou": e.quem_aproximou, "quem_afastou": e.quem_afastou, "encerrado_em": e.encerrado_em,
     }
 
 
 def aparelhos_do_caso(medida: Medida) -> list[dict]:
     """Preenchido pela app de proximidade (último contato de cada aparelho). Sem posições."""
-    from apps.proximidade.consultas import ultimo_contato_por_papel  # import tardio: proximidade é opcional aqui
+    from apps.proximidade.consultas import (
+        ultimo_contato_por_papel,  # import tardio: proximidade é opcional aqui
+    )
 
     return ultimo_contato_por_papel(medida)
 
@@ -214,6 +262,33 @@ def linha_do_tempo(request, medida_id: int):
     m = get_object_or_404(Medida, id=medida_id)
     registrar_acesso(request.user, "ver_linha_do_tempo", m)
     return [_item_linha(e) for e in m.eventos.select_related("autor__guarnicao").order_by("ocorrido_em", "id")]
+
+
+@router.get("/casos/{medida_id}/sinais", response=SinaisOut)
+def sinais_do_caso(request, medida_id: int):
+    m = get_object_or_404(Medida, id=medida_id)
+    registrar_acesso(request.user, "ver_sinais", m)
+    sinais = calcular_sinais(m, timezone.now())
+    return {**sinais, "resumo": resumir(sinais)}
+
+
+@router.get("/casos/{medida_id}/reeducacao", response=ReeducacaoOut)
+def reeducacao_do_caso(request, medida_id: int):
+    m = get_object_or_404(Medida, id=medida_id)
+    registrar_acesso(request.user, "ver_reeducacao", m)
+    return resumo_reeducacao(m, timezone.now())
+
+
+@router.post("/reeducacao/{encontro_id}/presenca", response={200: ReeducacaoOut, 409: dict})
+def marcar_presenca(request, encontro_id: int, dados: PresencaIn):
+    encontro = get_object_or_404(EncontroReeducacao.objects.select_related("medida"), id=encontro_id)
+    agora = timezone.now()
+    if encontro.inicio >= agora:
+        return Status(409, {"detail": "Esse encontro ainda não aconteceu."})
+    encontro.presenca = dados.presenca
+    encontro.save(update_fields=["presenca"])
+    registrar_acesso(request.user, "marcar_presenca_reeducacao", encontro.medida)
+    return resumo_reeducacao(encontro.medida, agora)
 
 
 @router.post("/casos/{medida_id}/visitas", response={201: ItemLinhaOut})

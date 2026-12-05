@@ -125,3 +125,24 @@ def test_motor_nunca_cria_violacao(aparelhos):
     ap, asub = aparelhos
     _encontro(ap, asub, T0)
     assert not Evento.objects.filter(tipo="violacao_confirmada").exists()
+
+
+def test_registro_imparcial_quem_aproximou_e_quem_afastou(aparelhos):
+    """Ana parada; Carlos vem de 900 m até 200 m, fica, e depois vai a 700 m."""
+    ap, asub = aparelhos
+    trajeto = [900, 800, 700, 600, 500, 400, 300, 200, 200, 200, 200, 200, 200, 300, 500, 700, 700]
+    seq = 1
+    for i, dist in enumerate(trajeto):
+        t = T0 + timedelta(seconds=10 * i)
+        _ingerir(ap, [(seq, 0, t, 10)], t)
+        _ingerir(asub, [(seq, dist, t, 10)], t)
+        seq += 1
+    ev = Evento.objects.get(tipo="evento_tecnico")
+    assert ev.quem_aproximou == "submetida"
+    assert ev.encerrado_em is not None and ev.quem_afastou == "submetida"
+
+
+def test_registro_imparcial_sem_historico_fica_indeterminado(aparelhos):
+    ap, asub = aparelhos
+    _encontro(ap, asub, T0)
+    assert Evento.objects.get(tipo="evento_tecnico").quem_aproximou == "indeterminado"

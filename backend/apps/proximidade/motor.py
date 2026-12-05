@@ -61,3 +61,27 @@ def avaliar(estado, p: Ponto, s: Ponto, raio_m: int) -> Decisao | None:
     confianca = "baixa" if max(p.precisao_m, s.precisao_m) > PRECISAO_BAIXA_M else "normal"
     meio = ((p.lat + s.lat) / 2, (p.lon + s.lon) / 2)
     return Decisao("inicio_aproximacao", estado.dentro_desde, confianca, area_aproximada(*meio))
+
+
+MOVIMENTO_MINIMO_M = 30  # abaixo disso, ninguém se moveu o bastante para dizer quem foi
+PARCELA_DOMINANTE = 0.7
+
+
+def quem_se_moveu(p0: Ponto, s0: Ponto, p1: Ponto, s1: Ponto, sentido: str) -> str:
+    """Registro imparcial: quem encurtou (sentido="aproximou") ou alongou ("afastou") a distância.
+
+    A contribuição de cada um mede o próprio deslocamento contra a posição final do outro. Só o painel vê o resultado.
+    """
+    cp = distancia_m(p0, s1) - distancia_m(p1, s1)
+    cs = distancia_m(s0, p1) - distancia_m(s1, p1)
+    if sentido == "afastou":
+        cp, cs = -cp, -cs
+    cp, cs = max(cp, 0.0), max(cs, 0.0)
+    total = cp + cs
+    if total < MOVIMENTO_MINIMO_M:
+        return "indeterminado"
+    if cp / total >= PARCELA_DOMINANTE:
+        return "protegida"
+    if cs / total >= PARCELA_DOMINANTE:
+        return "submetida"
+    return "ambos"
