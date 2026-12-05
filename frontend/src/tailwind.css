@@ -1,0 +1,16 @@
+@import "tailwindcss";
+
+/* Tailwind adotado de forma aditiva: as telas antigas continuam no estilos.css.
+   As cores do Tailwind apontam para os tokens que o projeto já define, então o
+   visual novo usa a mesma identidade (teal #1f4e5f, fundo, bordas). */
+@theme inline {
+  --color-fundo: var(--cor-fundo);
+  --color-superficie: var(--cor-superficie);
+  --color-texto: var(--cor-texto);
+  --color-suave: var(--cor-texto-suave);
+  --color-borda: var(--cor-borda);
+  --color-primaria: var(--cor-primaria);
+  --color-ok: var(--cor-ok);
+  --color-alerta: var(--cor-alerta);
+  --color-perigo: var(--cor-perigo);
+}
