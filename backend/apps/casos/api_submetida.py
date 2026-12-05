@@ -1,4 +1,7 @@
 """Porta da pessoa submetida à medida. Nada da protegida passa por aqui: nem nome, nem lugar, nem hora exata."""
+from datetime import datetime
+
+from django.utils import timezone
 from ninja import Router, Schema
 from ninja.responses import Status
 from pydantic import field_validator
@@ -7,6 +10,7 @@ from apps.contas.auth import AuthSubmetida
 
 from . import servicos
 from .models import Evento
+from .reeducacao import resumo_reeducacao
 
 router = Router(auth=AuthSubmetida(), tags=["submetida"])
 
@@ -71,6 +75,31 @@ def novo_relato(request, dados: RelatoSubmetidaIn):
     return Status(201, {"id": e.id, "texto": e.texto})
 
 
+class ProximoEncontroOut(Schema):
+    inicio: datetime
+    tema: str
+    local: str
+
+
+class EncontroOut(ProximoEncontroOut):
+    id: int
+    presenca: str
+
+
+class ReeducacaoOut(Schema):
+    realizados: int
+    previstos_ate_hoje: int
+    total: int
+    adesao_pct: int | None
+    proximo: ProximoEncontroOut | None
+    encontros: list[EncontroOut]
+
+
+@router.get("/reeducacao", response=ReeducacaoOut)
+def reeducacao(request):
+    return resumo_reeducacao(servicos.medida_de(request.user), timezone.now())
+
+
 @router.get("/estado")
 def estado(request):
     """Para ressincronizar ao reconectar: se houve aviso nos últimos 120 s, mostra de novo o texto fixo."""
@@ -78,9 +107,8 @@ def estado(request):
 
     from django.utils import timezone
 
-    from apps.tempo_real.mensagens import aviso_submetida
-
     from apps.tempo_real.limite import ATRASO_MAXIMO_S
+    from apps.tempo_real.mensagens import aviso_submetida
 
     m = servicos.medida_de(request.user)
     agora = timezone.now()

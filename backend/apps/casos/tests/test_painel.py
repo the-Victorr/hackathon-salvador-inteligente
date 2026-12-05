@@ -116,3 +116,14 @@ def test_registrar_visita_pelo_painel_agenda_a_proxima(client_painel, acomp):
     assert r.status_code == 201
     assert list(VisitaPlanejada.objects.filter(medida=acomp, situacao="pendente").values_list("data", flat=True)) == [
         hoje + timedelta(days=2)]
+
+
+def test_linha_do_tempo_traz_registro_imparcial(client_painel, caso_completo):
+    ev = Evento.objects.get(tipo="evento_tecnico")
+    ev.quem_aproximou, ev.quem_afastou = "submetida", "submetida"
+    ev.encerrado_em = ev.ocorrido_em + timedelta(minutes=6)
+    ev.save()
+    item = [i for i in client_painel.get(f"/api/painel/casos/{caso_completo.id}/linha-do-tempo").json()
+            if i["tipo"] == "evento_tecnico"][0]
+    assert item["quem_aproximou"] == "submetida" and item["quem_afastou"] == "submetida"
+    assert item["encerrado_em"] is not None

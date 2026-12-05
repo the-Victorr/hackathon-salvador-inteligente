@@ -83,6 +83,11 @@ class Evento(models.Model):
                                           choices=[("ajuda", "Pedir ajuda"), ("segura", "Estou segura")])
     avisado_submetida = models.BooleanField(default=False)
     referente = models.ForeignKey("self", null=True, blank=True, on_delete=models.SET_NULL, related_name="derivados")
+    # Registro imparcial (só a app de proximidade preenche; só o painel lê)
+    QUEM = [("protegida", "Protegida"), ("submetida", "Pessoa submetida"), ("ambos", "Ambos"), ("indeterminado", "Indeterminado")]
+    quem_aproximou = models.CharField(max_length=14, null=True, blank=True, choices=QUEM)
+    quem_afastou = models.CharField(max_length=14, null=True, blank=True, choices=QUEM)
+    encerrado_em = models.DateTimeField(null=True, blank=True)
     # Só preenchidos na VISITA registrada pela guarnição
     visita_encontrada = models.BooleanField(null=True, blank=True)
     visita_procurou = models.BooleanField(null=True, blank=True)
@@ -114,6 +119,24 @@ class VisitaPlanejada(models.Model):
     nota = models.CharField(max_length=160, blank=True, default="")
     concluida_em = models.DateTimeField(null=True, blank=True)
     registro = models.ForeignKey(Evento, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+
+
+class EncontroReeducacao(models.Model):
+    """Grupo reflexivo da pessoa submetida (Lei 13.984/2020, art. 22, VI e VII da Lei Maria da Penha). Fictício."""
+
+    class Presenca(models.TextChoices):
+        PENDENTE = "pendente", "Pendente"
+        PRESENTE = "presente", "Presente"
+        AUSENTE = "ausente", "Ausente"
+
+    medida = models.ForeignKey(Medida, on_delete=models.CASCADE, related_name="encontros_reeducacao")
+    inicio = models.DateTimeField()
+    tema = models.CharField(max_length=120)
+    local = models.CharField(max_length=120)
+    presenca = models.CharField(max_length=10, choices=Presenca.choices, default=Presenca.PENDENTE)
+
+    class Meta:
+        ordering = ["inicio", "id"]
 
 
 class RotaGuarnicao(models.Model):

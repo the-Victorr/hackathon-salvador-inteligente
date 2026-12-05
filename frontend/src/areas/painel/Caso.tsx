@@ -6,6 +6,8 @@ import { formatarDataHora } from "../comum";
 import { type ItemLinha, useAoAtualizar } from "./contexto";
 import { LinhaDoTempo } from "./LinhaDoTempo";
 import MapaEvento from "./MapaEvento";
+import { Reeducacao } from "./Reeducacao";
+import { SinaisPerseguicao } from "./Sinais";
 
 type Caso = {
   id: number; numero: string; vara: string; raio_m: number; prioridade: string; recorrencia: boolean;
@@ -44,6 +46,7 @@ export default function Caso() {
   const [linha, setLinha] = useState<ItemLinha[]>([]);
   const [acessos, setAcessos] = useState<Acesso[]>([]);
   const [area, setArea] = useState<ItemLinha["area"]>(null);
+  const [versao, setVersao] = useState(0);
   const navegar = useNavigate();
   const montarComunicacao = async () => {
     const c = await api<{ id: number }>(`/api/painel/rotina/casos/${id}/comunicacao`, { method: "POST", acao: true });
@@ -58,6 +61,7 @@ export default function Caso() {
         api<Acesso[]>(`/api/painel/auditoria?caso=${id}`),
       ]).catch(() => [null, [], []] as const);
       if (c) setCaso(c);
+      setVersao((v) => v + 1);
       setLinha(l as ItemLinha[]);
       setAcessos(a as Acesso[]);
       const ultimaArea = [...(l as ItemLinha[])].reverse().find((i) => i.area)?.area;
@@ -129,6 +133,7 @@ export default function Caso() {
             <Registrar medidaId={id} tipo="providencias" eventoId={emergenciaAberta} aoConcluir={carregar} />
           </div>
         )}
+        <SinaisPerseguicao medidaId={id} versao={versao} />
         <div className="cartao">
           <p className="rotulo-pequeno">Linha do tempo</p>
           <LinhaDoTempo itens={linha} aoMudar={carregar} aoSelecionarArea={(i) => setArea(i.area)} />
@@ -140,6 +145,7 @@ export default function Caso() {
           {area ? <MapaEvento area={area} /> : <p className="suave">Nenhum evento com área.</p>}
           <p className="nota">Círculo de {area?.raio_m ?? 150} m. Não mostra o trajeto de ninguém.</p>
         </div>
+        <Reeducacao medidaId={id} versao={versao} />
         <div className="cartao pilha-compacta">
           <Registrar medidaId={id} tipo="visitas" aoConcluir={carregar} />
           <Registrar medidaId={id} tipo="providencias" aoConcluir={carregar} />

@@ -10,12 +10,13 @@ from apps.casos.models import Evento, Medida
 
 from .assinatura import assinatura_valida
 from .models import Aparelho, EstadoMedida, Posicao
-from .motor import Ponto, avaliar
+from .motor import Ponto, avaliar, quem_se_moveu
 
 LIMITE_RETROATIVO = timedelta(seconds=60)
 LIMITE_FUTURO = timedelta(seconds=120)
 LIMITE_LACUNA = timedelta(seconds=120)
 JANELA_PAREAMENTO = timedelta(seconds=60)
+ANTES_DO_EVENTO = timedelta(seconds=90)  # registro imparcial: compara com ~90 s antes
 
 
 class AssinaturaInvalida(Exception):
@@ -69,6 +70,36 @@ def _parear(pos: Posicao, outro_id) -> tuple[Posicao | None, bool]:
     return par, par is not None
 
 
+def _posicao_mais_antiga(usuario_id, desde: datetime, ate: datetime) -> Posicao | None:
+    return (Posicao.objects.filter(aparelho__usuario_id=usuario_id, horario_aparelho__range=(desde, ate))
+            .order_by("horario_aparelho").first())
+
+
+def _quem(medida: Medida, p: Ponto, s: Ponto, referencia: datetime, sentido: str,
+          desde: datetime | None = None) -> str:
+    """Registro imparcial: compara a posição mais antiga da janela (até ~90 s antes) com a atual.
+
+    Sem dado na janela, "indeterminado".
+    """
+    desde = max(desde, referencia - ANTES_DO_EVENTO) if desde else referencia - ANTES_DO_EVENTO
+    antes_p = _posicao_mais_antiga(medida.protegida.usuario_id, desde, referencia)
+    antes_s = _posicao_mais_antiga(medida.submetida.usuario_id, desde, referencia)
+    if antes_p is None or antes_s is None:
+        return "indeterminado"
+    return quem_se_moveu(_ponto(antes_p), _ponto(antes_s), p, s, sentido)
+
+
+def _encerrar(medida: Medida, p: Ponto, s: Ponto) -> None:
+    t = max(p.t, s.t)
+    aberto = (medida.eventos.filter(tipo=Evento.Tipo.EVENTO_TECNICO, encerrado_em__isnull=True)
+              .order_by("-ocorrido_em").first())
+    if aberto is not None:
+        aberto.encerrado_em = t
+        # na saída, conta só o deslocamento depois do evento (não a chegada)
+        aberto.quem_afastou = _quem(medida, p, s, t, "afastou", desde=aberto.ocorrido_em)
+        aberto.save(update_fields=["encerrado_em", "quem_afastou"])
+
+
 def _avaliar_medidas(pos: Posicao, usuario, agora: datetime) -> list[Evento]:
     eventos = []
     for medida in _medidas_do_usuario(usuario):
@@ -82,8 +113,11 @@ def _avaliar_medidas(pos: Posicao, usuario, agora: datetime) -> list[Evento]:
         a, b = _ponto(pos, pela_chegada), _ponto(par, pela_chegada)
         p, s = (a, b) if eh_protegida else (b, a)
         estado, _ = EstadoMedida.objects.select_for_update().get_or_create(medida=medida)
+        estava_ativo = estado.ativo
         decisao = avaliar(estado, p, s, medida.raio_m)
         estado.save()
+        if estava_ativo and not estado.ativo:
+            _encerrar(medida, p, s)
         if decisao is None:
             continue
         suspeito = pela_chegada and (pos.relogio_suspeito or par.relogio_suspeito)
@@ -100,6 +134,7 @@ def _avaliar_medidas(pos: Posicao, usuario, agora: datetime) -> list[Evento]:
             medida=medida, tipo=Evento.Tipo.EVENTO_TECNICO, ocorrido_em=ocorrido, recebido_em=agora, texto=texto,
             confianca=decisao.confianca, retroativo=retroativo, relogio_suspeito=suspeito,
             area_lat=lat, area_lon=lon, area_raio_m=raio,
+            quem_aproximou=_quem(medida, p, s, decisao.ocorrido_em, "aproximou"),
         ))
     return eventos
 

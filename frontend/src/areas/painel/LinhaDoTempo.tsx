@@ -3,7 +3,7 @@ import { Suposicao } from "../../componentes/Suposicao";
 import { api } from "../../lib/api";
 import { type Encaminhamento, ROTULO_ENCAMINHAMENTO } from "../../lib/medida";
 import { formatarDataHora } from "../comum";
-import type { ItemLinha, VisitaDetalhe } from "./contexto";
+import type { ItemLinha, Quem, VisitaDetalhe } from "./contexto";
 
 const simNao = (v: boolean | null) => (v ? "Sim" : "Não");
 
@@ -23,6 +23,31 @@ function RegistroVisita({ v }: { v: VisitaDetalhe }) {
       )}
       {v.encaminhamentos.length > 0 && (
         <p>{`Encaminhamentos: ${v.encaminhamentos.map((e) => ROTULO_ENCAMINHAMENTO[e as Encaminhamento] ?? e).join(", ")}`}</p>
+      )}
+    </div>
+  );
+}
+
+const QUEM: Record<Quem, string> = {
+  protegida: "a protegida",
+  submetida: "a pessoa submetida",
+  ambos: "os dois",
+  indeterminado: "não dá para dizer",
+};
+
+function RegistroImparcial({ i }: { i: ItemLinha }) {
+  if (!i.quem_aproximou && !i.encerrado_em) return null;
+  const minutos = i.encerrado_em
+    ? Math.max(1, Math.round((new Date(i.encerrado_em).getTime() - new Date(i.ocorrido_em).getTime()) / 60000))
+    : null;
+  return (
+    <div className="registro-imparcial">
+      <p className="nota">Registro imparcial</p>
+      {i.quem_aproximou && <p>Quem entrou no raio: {QUEM[i.quem_aproximou]}</p>}
+      {minutos !== null && (
+        <p>
+          Separaram-se {minutos} min depois{i.quem_afastou ? ` · quem se afastou: ${QUEM[i.quem_afastou]}` : ""}
+        </p>
       )}
     </div>
   );
@@ -96,6 +121,7 @@ export function LinhaDoTempo({ itens, aoMudar, aoSelecionarArea }: { itens: Item
           </div>
           {i.visita && <RegistroVisita v={i.visita} />}
           {i.texto && <p>{i.texto}</p>}
+          {i.tipo === "evento_tecnico" && <RegistroImparcial i={i} />}
           {i.resposta_protegida && <p className="nota">Protegida {RESPOSTA[i.resposta_protegida]}.</p>}
           {i.autor && <p className="nota">por {i.autor}</p>}
           {i.tipo === "evento_tecnico" && i.avaliacao === "pendente" && (

@@ -140,3 +140,44 @@ it("duplo clique em Registrar avaliação envia uma vez só", async () => {
   liberar(null);
   expect(chamadas.filter((c) => c.url === "/api/painel/eventos/5/avaliacao")).toHaveLength(1);
 });
+
+it("registro imparcial mostra quem entrou no raio e quem se afastou", async () => {
+  montar("/painel/casos/12", true, {
+    "/api/painel/casos/12/linha-do-tempo": [{ ...tecnico, quem_aproximou: "submetida", quem_afastou: "submetida", encerrado_em: "2026-11-17T14:06:00-03:00" }],
+  });
+  expect(await screen.findByText("Quem entrou no raio: a pessoa submetida")).toBeInTheDocument();
+  expect(screen.getByText("Separaram-se 6 min depois · quem se afastou: a pessoa submetida")).toBeInTheDocument();
+});
+
+const sinais = {
+  nivel: "atencao", contagem_30d: 5, aviso: "Sinais para avaliação da equipe. Não é conclusão.",
+  sinais: [
+    { chave: "reiteracao", titulo: "Aproximações repetidas", detalhe: "5 aproximações em 30 dias", datas: ["2026-11-15T13:00:00-03:00"] },
+    { chave: "mesma_area", titulo: "Mesma área", detalhe: "5 aproximações a até 300 m umas das outras", datas: [] },
+  ],
+  imparcial: { submetida_entrou: 5, protegida_entrou: 0, afastou_apos_aviso: 4 },
+  resumo: { texto: "Padrão de aproximações repetidas na mesma área.", origem: "automatico" },
+};
+
+it("card de sinais mostra nível, sinais, resumo e o aviso fixo", async () => {
+  montar("/painel/casos/12", true, { "/api/painel/casos/12/sinais": sinais });
+  expect(await screen.findByText("Aproximações repetidas")).toBeInTheDocument();
+  expect(screen.getByText("Atenção")).toBeInTheDocument();
+  expect(screen.getByText("Resumo automático")).toBeInTheDocument();
+  expect(screen.getByText("Sinais para avaliação da equipe. Não é conclusão.")).toBeInTheDocument();
+});
+
+it("resumo vindo da IA leva a etiqueta Resumo por IA", async () => {
+  montar("/painel/casos/12", true, { "/api/painel/casos/12/sinais": { ...sinais, resumo: { texto: "Texto da IA.", origem: "ia" } } });
+  expect(await screen.findByText("Resumo por IA")).toBeInTheDocument();
+});
+
+it("card de reeducação marca presença", async () => {
+  const pendente = { realizados: 2, previstos_ate_hoje: 3, total: 8, adesao_pct: 100, proximo: null,
+    encontros: [{ id: 7, inicio: "2026-11-25T18:00:00-03:00", tema: "Lidar com a raiva sem violência", local: "x", presenca: "pendente" }] };
+  const marcado = { ...pendente, realizados: 3, encontros: [{ ...pendente.encontros[0], presenca: "presente" }] };
+  montar("/painel/casos/12", true, { "/api/painel/casos/12/reeducacao": pendente, "POST /api/painel/reeducacao/7/presenca": marcado });
+  fireEvent.click(await screen.findByRole("button", { name: "Presente" }));
+  expect(await screen.findByText("presente")).toBeInTheDocument();
+  expect(chamadas.some((c) => c.url === "/api/painel/reeducacao/7/presenca" && c.metodo === "POST")).toBe(true);
+});

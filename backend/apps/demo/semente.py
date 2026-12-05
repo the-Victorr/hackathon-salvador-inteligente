@@ -10,7 +10,15 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.casos.agenda import FREQUENCIA_SUGERIDA, mudar_situacao
-from apps.casos.models import ComunicacaoJudiciario, Evento, Guarnicao, Medida, RotaGuarnicao, VisitaPlanejada
+from apps.casos.models import (
+    ComunicacaoJudiciario,
+    EncontroReeducacao,
+    Evento,
+    Guarnicao,
+    Medida,
+    RotaGuarnicao,
+    VisitaPlanejada,
+)
 from apps.contas.models import Pessoa, Usuario
 from apps.contas.totp import garantir_totp
 
@@ -60,6 +68,7 @@ def _limpar():
     EstadoMedida.objects.all().delete()
     Aparelho.objects.all().delete()  # apaga posições em cascata
     Evento.objects.all().delete()
+    EncontroReeducacao.objects.all().delete()
     VisitaPlanejada.objects.all().delete()
     RotaGuarnicao.objects.all().delete()
     Medida.objects.all().delete()  # comunicações caem em cascata
@@ -132,12 +141,37 @@ def semear(limpar: bool = True) -> None:
             Evento.objects.create(medida=m, tipo="relato", origem_relato="protegida", ocorrido_em=t, recebido_em=t,
                                   texto="Relato registrado durante visita (fictício).")
 
+    _reeducacao(next(m for m in medidas if m.numero == NUMERO_DEMO), agora)
     _agenda_de_hoje(medidas, guarnicoes, agente, agora, hoje)
     _comunicacao_enviada(medidas, guarnicoes[1], agente, agora)
     RotaGuarnicao.objects.create(data=hoje, pontos=[
         [-12.9613, -38.4354], [-12.9523, -38.4414], [-12.9583, -38.4524], [-12.9703, -38.4514],
         [-12.9785, -38.4555], [-12.9873, -38.4594], [-12.9923, -38.4514], [-12.9773, -38.4414], [-12.9613, -38.4354],
     ])
+
+
+TEMAS_REEDUCACAO = [
+    "Acolhida e combinados do grupo",
+    "O que é violência doméstica",
+    "Ciúme, controle e liberdade",
+    "Lidar com a raiva sem violência",
+    "Paternidade e cuidado",
+    "Conflitos e conversa",
+    "Rede de apoio e recomeço",
+    "Encerramento e plano pessoal",
+]
+LOCAL_REEDUCACAO = "Grupo reflexivo · Centro de referência (fictício)"
+PRESENCAS_PASSADAS = ["presente", "presente", "ausente", "presente"]
+
+
+def _reeducacao(medida: Medida, agora) -> None:
+    """8 encontros semanais: 4 já feitos (3 presenças, 1 falta) e 4 pela frente, sempre às 18h."""
+    primeiro = timezone.localtime(agora).replace(hour=18, minute=0, second=0, microsecond=0) - timedelta(weeks=4)
+    for k, tema in enumerate(TEMAS_REEDUCACAO):
+        EncontroReeducacao.objects.create(
+            medida=medida, inicio=primeiro + timedelta(weeks=k), tema=tema, local=LOCAL_REEDUCACAO,
+            presenca=PRESENCAS_PASSADAS[k] if k < len(PRESENCAS_PASSADAS) else "pendente",
+        )
 
 
 def _guarnicoes() -> list[Guarnicao]:
@@ -222,7 +256,9 @@ def carregar_historico_b(medida: Medida, agora) -> None:
     for dias in (20, 14, 9, 3):
         t = agora - timedelta(days=dias, hours=2)
         Evento.objects.create(medida=medida, tipo="evento_tecnico", ocorrido_em=t, recebido_em=t, texto="Possível aproximação",
-                              area_lat=-12.9783, area_lon=-38.4554, area_raio_m=150, avaliacao="descartado")
+                              area_lat=-12.9783, area_lon=-38.4554, area_raio_m=150, avaliacao="descartado",
+                              quem_aproximou="submetida", quem_afastou="submetida",
+                              encerrado_em=t + timedelta(minutes=4 + dias % 5))
 
 
 def hash_semente() -> str:
