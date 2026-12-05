@@ -1,0 +1,17 @@
+Django==5.2.17
+django-ninja==1.6.2
+channels==4.2.2
+channels-redis==4.2.1
+daphne==4.2.3
+psycopg[binary]==3.2.4
+dj-database-url==2.1.0
+django-otp==1.5.4
+qrcode==8.0
+django-axes==7.0.1
+cryptography==50.0.2
+redis==5.2.1
+whitenoise==6.8.2
+# dependências indiretas fixadas por segurança (pip-audit 17/11/2026)
+twisted==26.10.0
+autobahn==26.11.1
+pyopenssl==26.4.0

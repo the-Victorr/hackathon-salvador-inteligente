@@ -1,0 +1,103 @@
+"""Porta da pessoa submetida à medida. Nada da protegida passa por aqui: nem nome, nem lugar, nem hora exata."""
+from ninja import Router, Schema
+from ninja.responses import Status
+from pydantic import field_validator
+
+from apps.contas.auth import AuthSubmetida
+
+from . import servicos
+from .models import Evento
+
+router = Router(auth=AuthSubmetida(), tags=["submetida"])
+
+
+class ObrigacoesOut(Schema):
+    numero: str
+    vara: str
+    raio_m: int
+    obrigacoes: list[str]
+
+
+class AvisoSubmetidaOut(Schema):
+    data: str
+
+
+class RelatoSubmetidaIn(Schema):
+    texto: str
+
+    @field_validator("texto")
+    @classmethod
+    def nao_vazio(cls, v: str) -> str:
+        if not v.strip():
+            raise ValueError("O relato não pode ficar vazio.")
+        return v[:2000]
+
+
+class RelatoSubmetidaOut(Schema):
+    id: int
+    texto: str
+
+
+def _obrigacoes(raio_m: int) -> list[str]:
+    return [
+        f"Manter afastamento mínimo de {raio_m} metros da pessoa protegida (valor de exemplo).",
+        "Não fazer contato por nenhum meio: ligação, mensagem, redes sociais ou por outras pessoas.",
+        "Não frequentar a residência nem o local de trabalho da pessoa protegida.",
+        "Se perceber que está perto de uma área restrita, afaste-se imediatamente.",
+    ]
+
+
+@router.get("/obrigacoes", response=ObrigacoesOut)
+def obrigacoes(request):
+    m = servicos.medida_de(request.user)
+    return {"numero": m.numero, "vara": m.vara, "raio_m": m.raio_m, "obrigacoes": _obrigacoes(m.raio_m)}
+
+
+@router.get("/avisos", response=list[AvisoSubmetidaOut])
+def avisos(request):
+    m = servicos.medida_de(request.user)
+    datas = m.eventos.filter(tipo=Evento.Tipo.EVENTO_TECNICO, avisado_submetida=True).order_by("-ocorrido_em")
+    from django.utils import timezone
+
+    return [{"data": timezone.localdate(e.ocorrido_em).isoformat()} for e in datas]
+
+
+@router.post("/relatos", response={201: RelatoSubmetidaOut})
+def novo_relato(request, dados: RelatoSubmetidaIn):
+    e = servicos.registrar_relato(request.user, dados.texto)
+    from apps.tempo_real.despacho import notificar_evento
+
+    notificar_evento(e)
+    return Status(201, {"id": e.id, "texto": e.texto})
+
+
+@router.get("/estado")
+def estado(request):
+    """Para ressincronizar ao reconectar: se houve aviso nos últimos 120 s, mostra de novo o texto fixo."""
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from apps.tempo_real.mensagens import aviso_submetida
+
+    from apps.tempo_real.limite import ATRASO_MAXIMO_S
+
+    m = servicos.medida_de(request.user)
+    agora = timezone.now()
+    vistos = set(request.session.get("avisos_reentregues", []))
+    recente = (
+        m.eventos.filter(tipo=Evento.Tipo.EVENTO_TECNICO, avisado_submetida=True,
+                         ocorrido_em__gte=agora - timedelta(seconds=120),
+                         recebido_em__lte=agora - timedelta(seconds=ATRASO_MAXIMO_S))
+        .exclude(id__in=vistos).order_by("-recebido_em").first()
+    )
+    if recente is None:
+        return {"aviso": None}
+    # reentrega no máximo uma vez por aviso, e só depois do atraso aleatório (não adianta consultar sem parar)
+    request.session["avisos_reentregues"] = sorted(vistos | {recente.id})[-20:]
+    return {"aviso": aviso_submetida()}
+
+
+@router.get("/ping")
+def ping(request):
+    return {"ok": True}

@@ -1,0 +1,7 @@
+# Desenvolvimento e testes. Nada daqui vai para a imagem de produção.
+-r requirements.txt
+pytest==9.0.3
+pytest-django==4.9.0
+pytest-asyncio==1.5.0
+pytest-freezer==0.4.9
+ruff==0.16.6

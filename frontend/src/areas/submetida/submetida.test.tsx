@@ -1,0 +1,100 @@
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { fetchFalso, WSFalso } from "../../testes/fetchFalso";
+import RotasArea from "./rotas";
+
+const TEXTO = "Você pode estar perto de uma área restrita pela medida. Afaste-se.";
+const eu = { nome: "Carlos", papel: "submetida", apresentador: false, rotulo_identidade: "Você é: Carlos, pessoa submetida à medida (fictício)", precisa_otp: false };
+let chamadas: ReturnType<typeof fetchFalso>;
+
+function montar(rota = "/submetida", extra: Record<string, unknown> = {}) {
+  chamadas = fetchFalso({
+    "/api/eu": eu,
+    "/api/csrf": { ok: true },
+    "/api/submetida/obrigacoes": {
+      numero: "0012", vara: "1ª Vara Fictícia", raio_m: 300,
+      obrigacoes: ["Manter afastamento mínimo de 300 metros da pessoa protegida (valor de exemplo).", "Não fazer contato por nenhum meio."],
+    },
+    "/api/submetida/avisos": [{ data: "2026-11-17" }, { data: "2026-11-03" }],
+    "/api/submetida/estado": { aviso: null },
+    "POST /api/submetida/relatos": { id: 1, texto: "x" },
+    ...extra,
+  });
+  return render(
+    <MemoryRouter initialEntries={[rota]}>
+      <Routes>
+        <Route path="/submetida/*" element={<RotasArea />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+beforeEach(() => {
+  WSFalso.instancias = [];
+  vi.stubGlobal("WebSocket", WSFalso);
+});
+
+const SEM_DISTANCIA = /\d+\s?(m|km)\b/;
+
+it("obrigações em linguagem clara", async () => {
+  montar();
+  expect(await screen.findByText(/Não fazer contato/)).toBeInTheDocument();
+});
+
+it("aviso mostra exatamente o texto recebido, sem distância nem mapa", async () => {
+  const { container } = montar();
+  await screen.findByText(/Não fazer contato/);
+  act(() => WSFalso.ultimo().abrir());
+  act(() => WSFalso.ultimo().mensagem({ tipo: "aviso_afastamento", texto: TEXTO }));
+  expect(await screen.findByText(TEXTO)).toBeInTheDocument();
+  expect(container.textContent).not.toMatch(SEM_DISTANCIA);
+  expect(container.querySelector("canvas, .maplibregl-map")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Entendi" }));
+  expect(await screen.findByText(/Não fazer contato/)).toBeInTheDocument();
+});
+
+it("ao reconectar com aviso recente, mostra o aviso de novo", async () => {
+  montar("/submetida", { "/api/submetida/estado": { aviso: { tipo: "aviso_afastamento", texto: TEXTO } } });
+  await screen.findByText(/Não fazer contato/);
+  act(() => WSFalso.ultimo().abrir());
+  act(() => WSFalso.ultimo().close());
+  await act(async () => {
+    await new Promise((r) => setTimeout(r, 1100));
+  });
+  act(() => WSFalso.ultimo().abrir());
+  expect(await screen.findByText(TEXTO)).toBeInTheDocument();
+});
+
+it("histórico só com datas", async () => {
+  const { container } = montar("/submetida/historico");
+  expect(await screen.findByText("17/11/2026")).toBeInTheDocument();
+  expect(screen.getByText("03/11/2026")).toBeInTheDocument();
+  expect(container.querySelector("main")!.textContent).not.toMatch(/\d{1,2}:\d{2}/);
+});
+
+it("relato leva o selo de que não serve como prova", async () => {
+  montar("/submetida/relato");
+  expect(await screen.findByText("relato da pessoa submetida — não serve como prova")).toBeInTheDocument();
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "passei pelo shopping" } });
+  fireEvent.click(screen.getByRole("button", { name: "Registrar relato" }));
+  await waitFor(() => expect(chamadas.find((c) => c.url === "/api/submetida/relatos")?.corpo).toEqual({ texto: "passei pelo shopping" }));
+  expect(await screen.findByText("Relato registrado.")).toBeInTheDocument();
+});
+
+it.each(["/submetida", "/submetida/historico", "/submetida/relato"])("%s sem distância, sem hora e sem sair", async (rota) => {
+  const { container } = montar(rota);
+  await screen.findByText("Você é: Carlos, pessoa submetida à medida (fictício)");
+  await act(async () => {
+    await new Promise((r) => setTimeout(r, 50));
+  });
+  expect(container.textContent).not.toMatch(SEM_DISTANCIA);
+  expect(screen.queryByRole("button", { name: /sair/i })).not.toBeInTheDocument();
+});
+
+it("mensagem reiniciar volta às obrigações", async () => {
+  montar("/submetida/historico");
+  await screen.findByText("17/11/2026");
+  act(() => WSFalso.ultimo().abrir());
+  act(() => WSFalso.ultimo().mensagem({ tipo: "reiniciar" }));
+  expect(await screen.findByText(/Não fazer contato/)).toBeInTheDocument();
+});

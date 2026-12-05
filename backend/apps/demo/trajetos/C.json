@@ -1,0 +1,35 @@
+{
+ "cenario": "C",
+ "descricao": "Emergência: protegida em casa, sem aproximação. O pedido vem do toque no celular.",
+ "duracao_s": 120,
+ "atores": {
+  "protegida": [
+   [
+    0,
+    -12.9523,
+    -38.4414,
+    12
+   ],
+   [
+    120,
+    -12.9523,
+    -38.4414,
+    12
+   ]
+  ],
+  "submetida": [
+   [
+    0,
+    -12.9973,
+    -38.4664,
+    12
+   ],
+   [
+    120,
+    -12.9973,
+    -38.4654,
+    12
+   ]
+  ]
+ }
+}

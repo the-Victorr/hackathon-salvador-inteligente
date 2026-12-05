@@ -1,0 +1,35 @@
+# Servidor do frontend + proxy da API. Usado no modo offline (notebook) e, com HSTS, em produção (Caddyfile.prod).
+{
+	admin off
+	auto_https off
+}
+
+(seguranca) {
+	header {
+		Content-Security-Policy "default-src 'self'; img-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self'; style-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		X-Frame-Options DENY
+		X-Robots-Tag "noindex, nofollow"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+	}
+}
+
+:80 {
+	import seguranca
+	encode gzip
+	handle /api/* {
+		reverse_proxy backend:8000
+	}
+	handle /ws/* {
+		reverse_proxy backend:8000
+	}
+	handle {
+		root * /srv
+		@mvt path *.mvt
+		header @mvt Content-Type application/vnd.mapbox-vector-tile
+		try_files {path} /index.html
+		file_server
+	}
+}
